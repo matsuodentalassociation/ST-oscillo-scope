@@ -2,12 +2,12 @@
 <html lang="ja"><head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="st-scope-build" content="ST-Oscillograph-V65-20261219-03">
+<meta name="st-scope-build" content="ST-Oscillograph-V66-20261219-01">
 <meta name="st-scope-source-url" content="https://matsuodentalassociation.github.io/ST-oscillo-scope/">
 <meta name="st-scope-repository" content="matsuodentalassociation/ST-oscillo-scope">
 <meta name="st-scope-branch" content="main">
 <meta name="st-scope-path" content="index.html">
-<title>ST-Oscillograph-V65-20261219-03</title>
+<title>ST-Oscillograph-V66-20261219-01</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;height:100dvh;display:flex;flex-direction:column;overflow:hidden;background:#f8fafc;color:#1e293b;font:11px Consolas,"Noto Sans JP",monospace;user-select:none}
@@ -102,11 +102,11 @@ main{flex:1;min-height:0;padding:5px}
   #doctorNotes{border:0}
 }
 </style>
-<style>#scaleHeader{grid-template-columns:11% 23% 10% 9% 8% 7% 8% 8% 8% 8%}#scaleHeader>div{text-align:center;overflow-wrap:anywhere}#intervalHud{left:34%;min-width:126px}@media(max-width:650px){#intervalHud{left:1%}}</style></head>
+<style>#scaleHeader{grid-template-columns:11% 27% 10% 9% 8% 7% 9% 9% 10%}#scaleHeader>div{text-align:center;overflow-wrap:anywhere}#intervalHud{left:34%;min-width:126px}@media(max-width:650px){#intervalHud{left:1%}}</style></head>
 <body>
 <header id="appHeader">
   <div class="topBar">
-    <div class="brand">ST-Oscillograph-V65</div>
+    <div class="brand">ST-Oscillograph-V66</div>
     <label>ログ種別
       <select id="logTypeSelect" aria-label="ログ種別">
         <option value="tracker">睡眠ログ / 共有症例</option>
@@ -154,7 +154,7 @@ main{flex:1;min-height:0;padding:5px}
     <div id="motionHeader"><span>0G</span><span id="motionMidLabel">0.1G</span><span id="motionMaxLabel">0.2G</span></div>
     <div id="soundHeader">青：音響波形 ／ 赤：再生区間 ／ 合成倍率 <span id="pcmScaleText">1.00</span>倍</div>
     <div>時計時刻 ↓</div><div id="spo2Header">SpO₂ 90–100%</div><div>心拍 bpm</div><div>睡眠段階</div><div>食いしばり</div>
-  <div>呼吸数（回/分）</div><div>Garminの動き</div><div>Body Battery</div></div>
+  <div>呼吸数（回/分）</div><div>Garminの動き</div></div>
   <div id="screenViewport">
     <canvas id="waveCanvas"></canvas>
     <div id="playheadLine" role="slider" tabindex="0" aria-label="再生ライン位置" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="1" aria-valuenow="0"></div>
@@ -169,9 +169,9 @@ main{flex:1;min-height:0;padding:5px}
           <div>SpO₂ <span id="replaySpo2">-- %</span></div>
           <div>心拍 <span id="replayBpm">-- bpm</span></div>
           <div id="replayBrux">咬筋 --</div>
-        <div>呼吸数（回/分） <strong id="v65-respiration">未取得</strong></div><div>Garminの動き <strong id="v65-movement">未取得</strong></div><div>Body Battery <strong id="v65-battery">未取得</strong></div></div>
+        <div>呼吸数（回/分） <strong id="v65-respiration">未取得</strong></div><div>Garminの動き <strong id="v65-movement">未取得</strong></div></div>
         <div id="playButtons"><button id="playFromCursorBtn" class="primary" type="button">▶ 再生</button><button id="stopBtn" type="button" disabled="">■ 停止</button></div>
-        <button id="refPlayBtn" type="button" hidden="" disabled="">基準音を再生</button>
+        <button id="refPlayBtn" type="button" disabled="" title="reference.wav を含む睡眠ログZIPを読み込んでください">基準音を再生</button>
         <div id="audioStatusText" role="status">待機中</div>
       </div>
     </div>
@@ -224,8 +224,7 @@ main{flex:1;min-height:0;padding:5px}
   const BRUX_COLORS={Phasic:'#3b82f6',Tonic:'#10b981',Mixed:'#f59e0b'};
   const EXTRA=[
     ['respiration','呼吸数',6,30,'#6d28d9',180,v=>v.toFixed(1)+' 回/分'],
-    ['movement','Garminの動き',0,7,'#9a3412',180,v=>String(v)],
-    ['battery','Body Battery',0,100,'#0369a1',600,v=>v+' / 100']
+    ['movement','Garminの動き',0,7,'#9a3412',180,v=>String(v)]
   ];
   const lifetime=new AbortController();
   let logs=[],bins=[],clips=[],metadata=[],motionPoints=[],motionPeak=0,fitbit=emptyFitbit();
@@ -234,7 +233,7 @@ main{flex:1;min-height:0;padding:5px}
   let cursor=0,intervalStart=0,intervalEnd=1,initialized=false,hasTracker=false,recStart=null,recStop=null,playEnd=null;
   let trackerLoading=false,fitbitLoading=false,bruxismLoading=false,trackerGeneration=0,fitbitGeneration=0,playGeneration=0;
   let ac=null,sources=[],playing=false,preparing=false,anchorSec=0,anchorTime=0,playFrame=0,drawFrame=0,gesture=null,observer=null,disposed=false;
-  let refEntry=null,refSource=null;
+  let refEntry=null,refSource=null,refPending=false,refGeneration=0;
   const on=(t,e,f,o={})=>t.addEventListener(e,f,{...o,signal:lifetime.signal});
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   function num(v,f=null){if(v===null||v===undefined||v==='')return f;const n=Number(v);return Number.isFinite(n)?n:f}
@@ -243,9 +242,9 @@ main{flex:1;min-height:0;padding:5px}
   function datetime(s){const d=new Date(startMs+s*1000);return`${d.getFullYear()}/${String(d.getMonth()+1).padStart(2,'0')}/${String(d.getDate()).padStart(2,'0')} ${clock(s)}`}
   function save(k,v){try{localStorage.setItem(k,String(v))}catch(_){}}
   function stored(k,d){try{return localStorage.getItem(k)??d}catch(_){return d}}
-  function emptyFitbit(){return{stages:[],bpm:[],spo2:[],temperature:[],respiration:[],movement:[],battery:[],score:null,spo2Range:null,spo2Min:90,hasBelow90:false,sourceCount:0}}
+  function emptyFitbit(){return{stages:[],bpm:[],spo2:[],temperature:[],respiration:[],movement:[],score:null,spo2Range:null,spo2Min:90,hasBelow90:false,sourceCount:0}}
   function audioContext(){if(!ac){const C=window.AudioContext||window.webkitAudioContext;if(!C)throw Error('Web Audio非対応');ac=new C()}return ac}
-  window.STScope={busy:()=>trackerLoading||fitbitLoading||bruxismLoading||playing||preparing||!!gesture||!!refSource,dispose(){if(disposed)return;disposed=true;trackerGeneration++;fitbitGeneration++;stopPlayback();stopRef();lifetime.abort();observer?.disconnect();cancelAnimationFrame(drawFrame);ac?.close().catch(()=>{});logs=[];bins=[];clips=[];metadata=[];motionPoints=[];bruxism.episodes=[]}};
+  window.STScope={busy:()=>trackerLoading||fitbitLoading||bruxismLoading||playing||preparing||!!gesture||!!refSource||refPending,dispose(){if(disposed)return;disposed=true;trackerGeneration++;fitbitGeneration++;stopPlayback();stopRef();lifetime.abort();observer?.disconnect();cancelAnimationFrame(drawFrame);ac?.close().catch(()=>{});logs=[];bins=[];clips=[];metadata=[];motionPoints=[];bruxism.episodes=[]}};
 
   function bufToB64(buf){
     const u8=new Uint8Array(buf);let bin='';
@@ -295,7 +294,7 @@ main{flex:1;min-height:0;padding:5px}
         loadBuffer:async()=>{if(!rawBuf)throw Error('音声データなし');return decodeClipAudio(context||audioContext(),rawBuf.slice(0))}
       };
     });
-    fitbit={...emptyFitbit(),...(data.fitbit||{})};
+    fitbit={...emptyFitbit(),...(data.fitbit||{})};delete fitbit.battery;
   for(const [key] of EXTRA)fitbit[key]=sortExtra(fitbit[key]);
     bruxism=data.bruxism||{episodes:[],startClockSec:null,totalSec:0,maxIntegral:800};
     $('clinicField').value=data.patient?.clinic||'ログから取得';
@@ -312,7 +311,7 @@ main{flex:1;min-height:0;padding:5px}
   }
   function clearAllData(){
     if(!confirm('現在読み込んでいるデータをすべて消去しますか？'))return;
-    stopPlayback();stopRef();
+    stopPlayback();resetRef();
     logs=[];bins=[];clips=[];metadata=[];motionPoints=[];motionPeak=0;
     fitbit=emptyFitbit();bruxism={episodes:[],startClockSec:null,totalSec:0,maxIntegral:800};
     hasTracker=false;startMs=Date.now();duration=1;center=0;cursor=0;recStart=null;recStop=null;playEnd=null;
@@ -482,7 +481,7 @@ main{flex:1;min-height:0;padding:5px}
     return context.decodeAudioData(data)
   }
   async function loadTracker(file,generation){
-    const current=()=>generation===trackerGeneration&&!disposed;stopPlayback();stopRef();refEntry=null;$('refPlayBtn').disabled=true;$('refPlayBtn').textContent='基準音を再生';$('loadStatusBadge').textContent='JSONを解析中…';const result=await documentsFrom(file,current);if(!result||!current())return;const{entries,documents}=result;
+    const current=()=>generation===trackerGeneration&&!disposed;stopPlayback();resetRef();$('loadStatusBadge').textContent='JSONを解析中…';const result=await documentsFrom(file,current);if(!result||!current())return;const{entries,documents}=result;
     if(documents.length===1&&documents[0].obj?.format==='st-oscillo-case-v1'){
       await restoreCase(documents[0].obj);
       return;
@@ -491,7 +490,7 @@ main{flex:1;min-height:0;padding:5px}
     const merged=new Map(),anonymous=[];documents.sort((a,b)=>(base(a.name)==='clips.json')-(base(b.name)==='clips.json'));
     for(const m of[...metadata,...documents.flatMap(d=>clipList(d.obj))]){const names=clipFiles(m),key=names.length?base(names[0]):m.id!==undefined?'id:'+m.id:null;if(!key){anonymous.push(m);continue}const clean=Object.fromEntries(Object.entries(m).filter(([,v])=>v!==null&&v!==undefined&&v!==''));merged.set(key,{...merged.get(key),...clean})}metadata=[...merged.values(),...anonymous];
     for(const m of metadata){const s=clipStart(m,clipFiles(m)[0]);if(s!==null)duration=Math.max(duration,s+Math.max(0,num(m.durationSec??m.duration,0)))}center=duration/2;cursor=center;refresh();
-    const refFound=entries.find(e=>base(e.name)==='reference.wav');if(refFound){refEntry=refFound;$('refPlayBtn').disabled=false}const audio=entries.filter(e=>/\.(wav|webm|mp3|ogg|m4a|mp4|aac)$/i.test(e.name)&&base(e.name)!=='reference.wav');
+    const refFound=entries.find(e=>base(e.name)==='reference.wav');if(refFound){refEntry=refFound;updateRefButton()}const audio=entries.filter(e=>/\.(wav|webm|mp3|ogg|m4a|mp4|aac)$/i.test(e.name)&&base(e.name)!=='reference.wav');
     const jsonTotal=entries.length?entries.filter(e=>/\.json$/i.test(e.name)).length:documents.length;
     const total=jsonTotal+audio.length;let done=jsonTotal;
     if(!audio.length){$('loadStatusBadge').textContent=`読込完了 ${done}/${Math.max(1,total)} / ログ${logs.length}点 / 音声なし`;return}
@@ -506,13 +505,13 @@ main{flex:1;min-height:0;padding:5px}
     return [...new Map((Array.isArray(rows)?rows:[]).filter(x=>x&&Number.isFinite(x.at)&&Number.isFinite(x.value)).map(x=>[x.at,x])).values()].sort((a,b)=>a.at-b.at);
   }
   function readExtra(target,obj){
-    const names=[['respiration','respirationRate'],['movement','activityIntensity'],['bodyBattery','bodyBatteryValues','body_battery']];
+    const names=[['respiration','respirationRate'],['movement','activityIntensity']];
     EXTRA.forEach(([key,label,min,max],i)=>{
       for(const name of names[i]){
         if(!Array.isArray(obj[name]))continue;
         for(const x of obj[name]){
           if(!x||typeof x!=='object')continue;
-          const v=x.value??x.brpm??x.level??x.rate??x.intensity??x.bodyBattery;
+          const v=x.value??x.brpm??x.level??x.rate??x.intensity;
           if(typeof v!=='number'&&(typeof v!=='string'||!v.trim()))continue;
           timeValue(target[key],x.t??x.dateTime??x.datetime??x.timestamp??x.at,v,min,max);
         }
@@ -751,7 +750,7 @@ main{flex:1;min-height:0;padding:5px}
   function windowStart(){return center-span/2}
   function yToSec(y){return windowStart()+y/Math.max(1,canvas.height)*span}
   function secToY(s){return(s-windowStart())/span*canvas.height}
-  function columns(){const w=canvas.width;return{ml:w*.01,mw:w*.10,sl:w*.11,sw:w*.23,t:w*.34,spo:w*.44,bpm:w*.53,stage:w*.61,brux:w*.68,respiration:w*.76,movement:w*.84,battery:w*.92}}
+  function columns(){const w=canvas.width;return{ml:w*.01,mw:w*.10,sl:w*.11,sw:w*.27,t:w*.38,spo:w*.48,bpm:w*.57,stage:w*.65,brux:w*.72,respiration:w*.81,movement:w*.90}}
   function line(x,y,x2,y2,color='#cbd5e1',width=1){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x2,y2);ctx.stroke()}
   function motionMax(){return motionSetting==='auto'?SCALES.find(v=>motionPeak<=v)||Math.max(.2,motionPeak):Number(motionSetting)}
   const motionX=(v,max,c)=>c.ml+clamp(num(v,0),0,max)/max*c.mw,motionLabel=v=>Number(v.toPrecision(3))+'G';
@@ -792,7 +791,7 @@ main{flex:1;min-height:0;padding:5px}
     }
     graph(fitbit.spo2,sLeft,sRight,v=>(v-sMin)/sSpan,'#0f766e');
     graph(fitbit.bpm,c.bpm+3,c.stage-4,v=>(v-40)/80,'#dc2626');
-  const rights=[c.movement,c.battery,canvas.width];
+  const rights=[c.movement,canvas.width];
   EXTRA.forEach(([key,label,min,max,color,gap],i)=>{
     const left=c[key],right=rights[i];
     line(left,0,left,canvas.height);
@@ -874,8 +873,57 @@ main{flex:1;min-height:0;padding:5px}
   function playEndFor(s){let e=Math.min(duration,windowStart()+span);if(e<=s+.05)e=duration;return e}
   function keepEnd(s){return playEnd!==null&&playEnd>s+.05?playEnd:playEndFor(s)}
   async function schedule(s,end,mode='normal'){stopPlayback();const generation=playGeneration,current=()=>generation===playGeneration&&!disposed,start=clamp(s,0,duration),stop=clamp(end,0,duration);cursor=start;playEnd=stop;playMode=mode;if(stop-start<=.05){stopPlayback('再生できる区間がありません');return}const targets=clips.filter(c=>c.start+c.length>start&&c.start<stop);if(!targets.length){stopPlayback('この区間に音声はありません');return}preparing=true;$('audioStatusText').textContent='音声準備中…';updateLines();try{const context=audioContext();await context.resume();if(!current())return;const buffers=new Array(targets.length);let next=0;async function worker(){while(current()){const i=next++;if(i>=targets.length)return;buffers[i]=await targets[i].loadBuffer()}}await Promise.all(Array.from({length:Math.min(2,targets.length)},worker));if(!current())return;const baseTime=context.currentTime+.05;anchorSec=start;anchorTime=baseTime;cursor=start;for(let i=0;i<targets.length;i++){const clip=targets[i],buffer=buffers[i],offset=Math.max(0,start-clip.start),segmentStart=Math.max(start,clip.start),length=Math.min(buffer.duration-offset,stop-segmentStart);if(length<=0)continue;const source=context.createBufferSource();source.buffer=buffer;source.connect(context.destination);sources.push(source);source.start(baseTime+Math.max(0,clip.start-start),offset,length)}if(!sources.length){stopPlayback('再生できる音声がありません');return}preparing=false;playing=true;$('audioStatusText').textContent=mode==='interval'?'区間再生中（赤い区間）':'再生中・黄色線をドラッグ可能';updateLines();function tick(){if(!current()||!playing)return;currentCursor();if(cursor>=stop-.01){cursor=stop;stopPlayback(mode==='interval'?'区間再生終了':'再生終了');return}showHead();playFrame=requestAnimationFrame(tick)}tick()}catch(error){if(current()){stopPlayback('再生失敗: '+error.message);console.error(error)}}}
-  function stopRef(){if(refSource){try{refSource.stop()}catch(_){}try{refSource.disconnect()}catch(_){}refSource=null}const b=$('refPlayBtn');if(b)b.textContent='基準音を再生'}
-  async function playRef(){if(!refEntry)return;if(refSource){stopRef();return}try{const context=audioContext();await context.resume();const buffer=await decodeClipAudio(context,await refEntry.data());const source=context.createBufferSource();source.buffer=buffer;source.connect(context.destination);refSource=source;$('refPlayBtn').textContent='基準音を停止';source.onended=()=>{if(refSource===source){refSource=null;$('refPlayBtn').textContent='基準音を再生'}};source.start()}catch(error){refSource=null;$('refPlayBtn').textContent='基準音を再生';$('audioStatusText').textContent='基準音の再生失敗: '+error.message}}
+  function updateRefButton(){
+    const b=$('refPlayBtn');
+    b.disabled=!refEntry;
+    b.textContent=refSource||refPending?'基準音を停止':'基準音を再生';
+    b.title=refEntry?'睡眠ログZIP内の reference.wav を再生・停止':'reference.wav を含む睡眠ログZIPを読み込んでください';
+  }
+  function stopRef(){
+    refGeneration++;
+    refPending=false;
+    if(refSource){
+      const source=refSource;refSource=null;
+      source.onended=null;
+      try{source.stop()}catch(_){}
+      source.disconnect();
+    }
+    updateRefButton();
+  }
+  function resetRef(){refEntry=null;stopRef()}
+  async function playRef(){
+    if(!refEntry)return;
+    if(refPending||refSource){stopRef();return}
+    const entry=refEntry,generation=++refGeneration;
+    const current=()=>!disposed&&generation===refGeneration;
+    refPending=true;updateRefButton();
+    try{
+      const context=audioContext();
+      await context.resume();
+      if(!current())return;
+      const data=await entry.data();
+      if(!current())return;
+      const buffer=await decodeClipAudio(context,data);
+      if(!current())return;
+      const source=context.createBufferSource();
+      source.buffer=buffer;
+      source.connect(context.destination);
+      refSource=source;
+      refPending=false;
+      source.onended=()=>{
+        if(refSource!==source)return;
+        refSource=null;
+        source.disconnect();
+        updateRefButton();
+      };
+      source.start();
+      updateRefButton();
+    }catch(error){
+      if(!current())return;
+      stopRef();
+      $('audioStatusText').textContent='基準音の再生失敗: '+error.message;
+    }
+  }
   function seekBy(delta){if(preparing||gesture||trackerLoading)return;const resume=playing,next=clamp(currentCursor()+delta,0,duration);if(resume){if(next>=keepEnd(next)-.01){stopPlayback('再生終了');cursor=next;showHead()}else schedule(next,keepEnd(next),playMode)}else{cursor=next;showHead()}}
   function candidates(){if(!hasTracker)return{movement:0,low:0};const points=bins.length?bins.map(b=>({sec:b.start+b.length/2,value:b.max})):motionPoints.map(x=>({sec:x.sec,value:x.motion}));let movement=0,last=-Infinity;for(const p of points)if(p.value!==null&&p.value>=.025&&p.sec-last>=60){movement++;last=p.sec}let low=0,begin=null,previous=null;function finishLow(){if(begin!==null&&previous!==null&&previous-begin>=9)low++;begin=null}for(const x of logs){if(previous!==null&&x.sec-previous>2)finishLow();if(x.db!==null&&x.db<22){if(begin===null)begin=x.sec}else finishLow();previous=x.sec}finishLow();return{movement,low}}
   function stageChart(){const chart=$('stageChart');chart.width=Math.max(1,Math.round(chart.getBoundingClientRect().width));chart.height=110;const c=chart.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,chart.width,chart.height);c.font='11px monospace';if(!fitbit.stages.length){c.fillStyle='#64748b';c.fillText('睡眠ステージなし',10,25);return}let first=Infinity,last=-Infinity;for(const s of fitbit.stages){first=Math.min(first,s.start);last=Math.max(last,s.end)}const total=Math.max(1,last-first),width=Math.max(1,chart.width-68),rows={wake:0,rem:1,light:2,deep:3};for(const s of fitbit.stages){const x=60+(s.start-first)/total*width,right=60+(s.end-first)/total*width;c.fillStyle=COLORS[s.level];c.fillRect(x,rows[s.level]*25+5,Math.max(1,right-x),18)}c.fillStyle='#334155';for(const[label,row]of[['覚醒',0],['REM',1],['浅い',2],['深い',3]])c.fillText(label,7,row*25+19)}
@@ -984,5 +1032,6 @@ main{flex:1;min-height:0;padding:5px}
   startTimer();checkUpdate();
 })();
 </script>
+
 
 </body></html>
