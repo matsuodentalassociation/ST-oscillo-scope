@@ -3,12 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="st-scope-build" content="ST-Oscillograph-V63-20261128-01">
+<meta name="st-scope-build" content="ST-Oscillograph-V64-20261128-01">
 <meta name="st-scope-source-url" content="https://matsuodentalassociation.github.io/ST-oscillo-scope/">
 <meta name="st-scope-repository" content="matsuodentalassociation/ST-oscillo-scope">
 <meta name="st-scope-branch" content="main">
 <meta name="st-scope-path" content="index.html">
-<title>ST-Oscillograph-V63-20261128-01</title>
+<title>ST-Oscillograph-V64-20261128-01</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;height:100dvh;display:flex;flex-direction:column;overflow:hidden;background:#f8fafc;color:#1e293b;font:11px Consolas,"Noto Sans JP",monospace;user-select:none}
@@ -107,11 +107,11 @@ main{flex:1;min-height:0;padding:5px}
 <body>
 <header id="appHeader">
   <div class="topBar">
-    <div class="brand">ST-Oscillograph-V63</div>
+    <div class="brand">ST-Oscillograph-V64</div>
     <label>ログ種別
       <select id="logTypeSelect" aria-label="ログ種別">
         <option value="tracker">睡眠ログ / 共有症例</option>
-        <option value="fitbit">Fitbit / バイタル (JSON/ZIP/FIT)</option>
+        <option value="fitbit">Garmin / Fitbit バイタル (JSON/ZIP/FIT)</option>
         <option value="bruxism">食いしばりCSV</option>
       </select>
     </label>
@@ -514,39 +514,101 @@ main{flex:1;min-height:0;padding:5px}
     const temp=object.temperature??object['Relative Sleep Skin Temperature'];if(Array.isArray(temp))for(const x of temp)timeValue(target.temperature,x.dateTime??x.datetime,x.value?.nightlyRelative??x.value,-20,20)
   }
   const FIT_EPOCH_MS=631065600000;
-  const FIT_BASE_SIZE={0:1,1:1,2:1,3:2,4:2,5:4,6:4,7:1,8:4,9:8,10:1,11:2,12:4,13:1,14:8,15:8,16:8};
+
   function parseFitBuffer(buf,target){
-    const u8=new Uint8Array(buf),dv=new DataView(buf),hsize=u8[0];
-    if(hsize<12||String.fromCharCode(u8[8],u8[9],u8[10],u8[11])!=='.FIT')throw Error('FITファイルではありません');
-    let pos=hsize,lastTs=null;const end=buf.byteLength-2,defs={};
-    function readData(def,compTs){
-      let ts=null,ts16=null,hrVal=null,spo2Val=null;
-      for(const f of def.fields){
-        const bs=FIT_BASE_SIZE[f.base]||1,cnt=Math.max(1,Math.floor(f.size/bs));let v=null;
-        if(cnt===1){
-          if(f.base===2||f.base===0||f.base===10)v=dv.getUint8(pos);
-          else if(f.base===4||f.base===11)v=dv.getUint16(pos,!def.be);
-          else if(f.base===6||f.base===12)v=dv.getUint32(pos,!def.be);
-        }
-        if(f.num===253&&v!==null&&v>=0x10000000)ts=v;
-        else if(def.global===55&&f.num===26&&v!==null)ts16=v;
-        else if(def.global===55&&f.num===27&&v!==null)hrVal=v;
-        else if(def.global===269&&f.num===0&&v!==null)spo2Val=v;
-        pos+=f.size;
+    const dv=new DataView(buf);
+    if(dv.byteLength<14||dv.getUint32(8,false)!==0x2e464954)
+      throw Error('FITヘッダーが不正です');
+    const headerSize=dv.getUint8(0);
+    if(headerSize<12||headerSize>dv.byteLength-2)
+      throw Error('FITヘッダー長が不正です');
+    let pos=headerSize,lastTs=null,lastMonitoringTs=null;
+    const end=headerSize+dv.getUint32(4,true);
+    if(end+2>dv.byteLength)throw Error('FITデータが途中で切れています');
+    const defs=new Array(16);
+    const bpm=[],spo2=[];
+    function need(n){
+      if(pos+n>end)throw Error('FITレコードが途中で切れています');
+    }
+    function scalar(f,little){
+      if(f.base===2&&f.size===1){
+        const v=dv.getUint8(pos);return v===255?null:v;
       }
-      if(ts!==null)lastTs=ts;else if(compTs!==null)ts=compTs;
-      else if(ts16!==null&&lastTs!==null){let cand=(lastTs&~0xFFFF)|ts16;if(cand<lastTs)cand+=65536;ts=cand}
-      if(ts===null)return;
-      const at=ts*1000+FIT_EPOCH_MS;
-      if(def.global===55&&hrVal!==null&&hrVal>=30&&hrVal<=250)target.bpm.push({at,value:hrVal});
-      if(def.global===269&&spo2Val!==null&&spo2Val>=50&&spo2Val<=100)target.spo2.push({at,value:spo2Val});
+      if(f.base===4&&f.size===2){
+        const v=dv.getUint16(pos,little);return v===65535?null:v;
+      }
+      if(f.base===6&&f.size===4){
+        const v=dv.getUint32(pos,little);return v===4294967295?null:v;
+      }
+      return null;
     }
     while(pos<end){
-      const h=u8[pos++];
-      if(h&0x80){const def=defs[(h>>5)&3];if(!def)break;let compTs=null;if(lastTs!==null)compTs=lastTs+((h&0x1F)-(lastTs&31)+32)%32;readData(def,compTs);if(compTs!==null)lastTs=compTs}
-      else if(h&0x40){const local=h&0x0F;pos++;const be=u8[pos++]===1,global=be?dv.getUint16(pos,false):dv.getUint16(pos,true);pos+=2;const nf=u8[pos++],fields=[];for(let i=0;i<nf;i++){fields.push({num:u8[pos],size:u8[pos+1],base:u8[pos+2]&0x1F});pos+=3}if(h&0x20){const nd=u8[pos++];pos+=nd*3}defs[local]={global,be,fields}}
-      else{const def=defs[h&0x0F];if(!def)break;readData(def,null)}
+      const h=dv.getUint8(pos++),compressed=!!(h&0x80);
+      const local=compressed?(h>>5)&3:h&15;
+      if(!compressed&&(h&0x40)){
+        need(5);
+        pos++;
+        const arch=dv.getUint8(pos++);
+        if(arch>1)throw Error('FIT定義のバイト順が不正です');
+        const little=arch===0,global=dv.getUint16(pos,little);
+        pos+=2;
+        const count=dv.getUint8(pos++),fields=[];
+        need(count*3);
+        for(let i=0;i<count;i++){
+          fields.push({num:dv.getUint8(pos),size:dv.getUint8(pos+1),base:dv.getUint8(pos+2)&31});
+          pos+=3;
+        }
+        let developerBytes=0;
+        if(h&0x20){
+          need(1);
+          const count=dv.getUint8(pos++);
+          need(count*3);
+          for(let i=0;i<count;i++){
+            developerBytes+=dv.getUint8(pos+1);
+            pos+=3;
+          }
+        }
+        defs[local]={little,global,fields,developerBytes};
+        continue;
+      }
+      const def=defs[local];
+      if(!def)throw Error('FITデータに対応する定義がありません');
+      let ts=null,ts16=null,heart=null,oxygen=null,first=0;
+      if(compressed){
+        const f=def.fields[0];
+        if(!f||f.num!==253||f.size!==4||f.base!==6||lastTs===null)
+          throw Error('FIT圧縮時刻の基準がありません');
+        ts=lastTs+((h&31)-(lastTs%32)+32)%32;
+        first=1;
+      }
+      for(let i=first;i<def.fields.length;i++){
+        const f=def.fields[i];
+        need(f.size);
+        const v=scalar(f,def.little);
+        if(f.num===253&&v!==null&&v>=0x10000000)ts=v;
+        else if(def.global===55&&f.num===26)ts16=v;
+        else if(def.global===55&&f.num===27)heart=v;
+        else if(def.global===269&&f.num===0)oxygen=v;
+        pos+=f.size;
+      }
+      need(def.developerBytes);
+      pos+=def.developerBytes;
+      if(ts!==null)lastTs=ts;
+      if(def.global===55){
+        const anchor=lastMonitoringTs??lastTs;
+        if(ts===null&&ts16!==null&&anchor!==null)
+          ts=anchor+(ts16-anchor%65536+65536)%65536;
+        if(ts!==null)lastMonitoringTs=ts;
+      }
+      if(ts===null)continue;
+      const at=FIT_EPOCH_MS+ts*1000;
+      if(def.global===55&&heart!==null&&heart>=30&&heart<=250)
+        bpm.push({at,value:heart});
+      if(def.global===269&&oxygen!==null&&oxygen>=50&&oxygen<=100)
+        spo2.push({at,value:oxygen});
     }
+    for(const x of bpm)target.bpm.push(x);
+    for(const x of spo2)target.spo2.push(x);
   }
   async function sniffKind(file){
     const head=new Uint8Array(await file.slice(0,64).arrayBuffer());
@@ -572,38 +634,82 @@ main{flex:1;min-height:0;padding:5px}
     fitbit.hasBelow90=hasBelow90;
     const hdr=$('spo2Header');if(hdr)hdr.textContent=`SpO₂ ${minSpo2}–100%`;
     if(!hasTracker){
-      const times=[...fitbit.bpm.map(x=>x.at),...fitbit.spo2.map(x=>x.at),...fitbit.stages.flatMap(s=>[s.start,s.end])];
-      if(times.length){
-        const tMin=Math.min(...times),tMax=Math.max(...times);
-        startMs=tMin;duration=Math.max(60,(tMax-tMin)/1000+60);center=duration/2;cursor=center;
+
+      let tMin=Infinity,tMax=-Infinity;
+      const include=t=>{tMin=Math.min(tMin,t);tMax=Math.max(tMax,t)};
+      for(const series of [fitbit.bpm,fitbit.spo2,fitbit.temperature])
+        for(const x of series)include(x.at);
+      for(const x of fitbit.stages){include(x.start);include(x.end)}
+      if(Number.isFinite(tMin)){
+        startMs=tMin;duration=Math.max(60,(tMax-tMin)/1000+60);
+        center=duration/2;cursor=center;
       }
     }
     $('fitbitStatus').textContent=`段階${fitbit.stages.length} / 心拍${fitbit.bpm.length} / SpO₂${fitbit.spo2.length}`;
     refresh();
   }
+
   async function loadFitbit(files,generation){
     const current=()=>generation===fitbitGeneration&&!disposed;
-    $('fitbitStatus').textContent='解析中…';
-    const target=emptyFitbit();
+    const badge=$('loadStatusBadge'),status=$('fitbitStatus'),target=emptyFitbit();
+    const errors=[];
+    let fitRead=0;
+    function warn(name,error){
+      errors.push(`${name}: ${error.message||error}`);
+    }
+    function readFit(buf){parseFitBuffer(buf,target);fitRead++;target.sourceCount++}
+    function readJSON(text,name){fitbitObject(target,jsonText(text),name);target.sourceCount++}
+    status.textContent='バイタル解析中…';
+    status.title='';
     for(const file of files){
       if(!current())return;
-      const kind=await sniffKind(file);
-      if(kind==='fit'||/\.fit$/i.test(file.name)){
-        parseFitBuffer(await file.arrayBuffer(),target);target.sourceCount++;
-      }else if(kind==='zip'||/\.zip$/i.test(file.name)){
-        const entries=await unzip(file,/\.(json|fit)$/i);
-        for(const e of entries){
+      try{
+        const kind=await sniffKind(file);
+        if(!current())return;
+        if(kind==='fit'||(!kind&&/\.fit$/i.test(file.name))){
+          const buf=await file.arrayBuffer();
           if(!current())return;
-          if(/\.fit$/i.test(e.name)){parseFitBuffer(await e.data(),target);target.sourceCount++}
-          else if(/\.json$/i.test(e.name)){try{fitbitObject(target,jsonText(new TextDecoder().decode(await e.data())),e.name);target.sourceCount++}catch(_){}}
-        }
-      }else{
-        const obj=jsonText(await file.text());
-        fitbitObject(target,obj,file.name);target.sourceCount++;
-      }
+          readFit(buf);
+        }else if(kind==='zip'||(!kind&&/\.zip$/i.test(file.name))){
+          const entries=await unzip(file,/\.(json|fit)$/i);
+          if(!entries.length)throw Error('ZIP内にJSON・FITがありません');
+          for(const e of entries){
+            if(!current())return;
+            try{
+              const data=await e.data();
+              if(!current())return;
+              if(/\.fit$/i.test(e.name))readFit(data);
+              else readJSON(new TextDecoder().decode(data),e.name);
+            }catch(error){warn(e.name,error)}
+          }
+        }else if(kind==='json'||(!kind&&/\.json$/i.test(file.name))){
+          const text=await file.text();
+          if(!current())return;
+          readJSON(text,file.name);
+        }else throw Error('バイタルはJSON／ZIP／FITを選択してください');
+      }catch(error){warn(file.name,error)}
     }
     if(!current())return;
-    fitbit=target;normalizeFitbit();
+    const hasData=target.bpm.length||target.spo2.length||target.stages.length||
+      target.temperature.length||target.score!==null||target.spo2Range!==null;
+    const warning=errors.length?` / 失敗${errors.length}件`:'';
+    const detail=errors.length?'\n'+errors.join('\n'):'';
+    if(!hasData){
+      const summary=target.sourceCount
+        ? `測定値なし（FIT ${fitRead}件解析）${warning}`
+        : `バイタル読込失敗${warning}`;
+      badge.textContent=summary;
+      badge.title=summary+detail;
+      status.textContent=fitbit.sourceCount?'前回のバイタルを保持':'バイタル未読込';
+      status.title=summary+detail;
+      return;
+    }
+    fitbit=target;
+    normalizeFitbit();
+    const summary=`読込完了：FIT ${fitRead}件 / 心拍${fitbit.bpm.length}点 / SpO₂${fitbit.spo2.length}点${warning}`;
+    badge.textContent=summary;
+    badge.title=summary+detail;
+    status.title=summary+detail;
   }
   let playMode='normal';
   function windowStart(){return center-span/2}
@@ -748,8 +854,18 @@ main{flex:1;min-height:0;padding:5px}
   on($('fitbitInput'),'change',async e=>{
     const files=Array.from(e.target.files||[]);e.target.value='';if(!files.length)return;
     const generation=++fitbitGeneration;fitbitLoading=true;
-    try{await loadFitbit(files,generation);$('loadStatusBadge').textContent='Fitbit / バイタル読込み完了'}
-    catch(error){$('loadStatusBadge').textContent='読込失敗: '+error.message;console.error(error)}
+    $('loadStatusBadge').textContent='バイタル読込中…';
+    $('loadStatusBadge').title='';
+    try{await loadFitbit(files,generation)}
+    catch(error){
+      if(generation===fitbitGeneration&&!disposed){
+        const msg='バイタル読込失敗: '+error.message;
+        $('loadStatusBadge').textContent=msg;
+        $('loadStatusBadge').title=msg;
+        $('fitbitStatus').textContent=fitbit.sourceCount?'前回のバイタルを保持':'バイタル未読込';
+        console.error(error);
+      }
+    }
     finally{if(generation===fitbitGeneration)fitbitLoading=false}
   });
   on($('bruxismInput'),'change',async e=>{
