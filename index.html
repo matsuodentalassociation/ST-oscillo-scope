@@ -1,13 +1,13 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ja"><head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="st-scope-build" content="ST-Oscillograph-V66-20261219-01">
+<meta name="st-scope-build" content="ST-Oscillograph-V67-20261220-02">
 <meta name="st-scope-source-url" content="https://matsuodentalassociation.github.io/ST-oscillo-scope/">
 <meta name="st-scope-repository" content="matsuodentalassociation/ST-oscillo-scope">
 <meta name="st-scope-branch" content="main">
 <meta name="st-scope-path" content="index.html">
-<title>ST-Oscillograph-V66-20261219-01</title>
+<title>ST-Oscillograph-V67-20261220-02</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;height:100dvh;display:flex;flex-direction:column;overflow:hidden;background:#f8fafc;color:#1e293b;font:11px Consolas,"Noto Sans JP",monospace;user-select:none}
@@ -102,26 +102,55 @@ main{flex:1;min-height:0;padding:5px}
   #doctorNotes{border:0}
 }
 </style>
-<style>#scaleHeader{grid-template-columns:11% 27% 10% 9% 8% 7% 9% 9% 10%}#scaleHeader>div{text-align:center;overflow-wrap:anywhere}#intervalHud{left:34%;min-width:126px}@media(max-width:650px){#intervalHud{left:1%}}</style></head>
+<style>#scaleHeader{grid-template-columns:11% 27% 10% 9% 8% 7% 9% 9% 10%}#scaleHeader>div{text-align:center;overflow-wrap:anywhere}#intervalHud{left:34%;min-width:126px}@media(max-width:650px){#intervalHud{left:1%}}</style><style>
+  [hidden]{display:none!important}
+  #v67Picker{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+  #v67Modes,#v67Heading,#v67Dock{flex:none}
+  @media(max-width:640px){
+    body{font-size:12px}
+    header#appHeader{width:100%;padding:4px}
+    main{padding:2px}
+    .topBar{display:grid;grid-template-columns:minmax(0,1fr) auto}
+    .topBar .brand{grid-area:1/1}
+    #timelineCompression{grid-area:1/2;margin:0}
+    #v67Picker,#loadStatusBadge{grid-column:1/-1}
+    #loadStatusBadge{max-width:none;min-width:0}
+    #v67Picker select{max-width:100%}
+    #v67Picker label{flex:1;min-width:0}
+    #fitbitStatus,#bruxismStatus,#updatePanel,.subBar>label{display:none}
+    #scaleHeader,#intervalHud,#controls{display:none}
+    #v67Modes{display:grid;grid-template-columns:1.3fr .8fr .8fr 1.1fr;gap:3px;padding:3px}
+    #v67Modes button{min-width:0;min-height:40px;padding:2px}
+    #v67Modes button[aria-pressed=true]{background:#1e40af;color:#fff}
+    #v67Heading{display:grid;grid-template-columns:20% 36% 44%;text-align:center;border-bottom:1px solid #94a3b8}
+    #v67Heading>div{padding:3px 1px;border-right:1px solid #cbd5e1;white-space:pre-line}
+    #playheadLine{height:40px;margin-top:-20px}
+    #playheadLine:before{top:19px}
+    #v67Dock{padding:4px 4px max(4px,env(safe-area-inset-bottom));border-top:1px solid #cbd5e1}
+    #v67Actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
+    #v67Actions button{min-height:42px;padding:2px}
+    #v67Readout,#v67Status{overflow-wrap:anywhere}
+    #v67Status:empty{display:none}
+  }
+</style></head>
 <body>
 <header id="appHeader">
   <div class="topBar">
-    <div class="brand">ST-Oscillograph-V66</div>
-    <label>ログ種別
+    <div class="brand">ST-Oscillograph-V67</div>
+    <button id="v67Add" type="button" hidden="" aria-controls="v67Picker">＋追加</button><div id="v67Picker"><label>ログ種別
       <select id="logTypeSelect" aria-label="ログ種別">
         <option value="tracker">睡眠ログ / 共有症例</option>
         <option value="fitbit">Garmin / Fitbit バイタル (JSON/ZIP/FIT)</option>
         <option value="bruxism">食いしばりCSV</option>
       </select>
-    </label>
-    <button id="logSelectBtn" type="button" class="primary">ログ選択・読込</button>
+    </label><button id="logSelectBtn" type="button" class="primary">ログ選択・読込</button></div>
+    
     <button id="exportCaseBtn" type="button" title="現在の全データを1つの共有ファイルに保存">症例保存</button>
     <button id="clearDataBtn" type="button" class="danger" title="画面のデータを消去して初期化">データ消去</button>
     <span id="loadStatusBadge" class="status" role="status">ログ未読込み</span>
     <span id="fitbitStatus" class="status" role="status">Fitbit未</span>
     <span id="bruxismStatus" class="status" role="status">咬筋未</span>
-    <label id="timelineCompression">タイムライン圧縮
-      <select id="windowScaleSelect">
+    <label id="timelineCompression">表示時間 <select id="windowScaleSelect" aria-label="表示時間">
         <option value="60">1分</option><option value="120">2分</option>
         <option value="300">5分</option><option value="600">10分</option>
         <option value="1800">30分</option><option value="3600" selected="">1時間</option>
@@ -150,7 +179,14 @@ main{flex:1;min-height:0;padding:5px}
 <main>
 <section id="scopePage" class="page">
 <div id="scopeContainer">
-  <div id="scaleHeader">
+  <div id="v67Modes" hidden="" aria-label="右列の表示">
+    <button type="button" data-mode="combo" aria-pressed="true">SpO₂＋呼吸</button>
+    <button type="button" data-mode="heart" aria-pressed="false">心拍</button>
+    <button type="button" data-mode="motion" aria-pressed="false">体動</button>
+    <button type="button" data-mode="brux" aria-pressed="false">食いしばり</button>
+  </div><div id="v67Heading" hidden="">
+    <div>時刻</div><div>いびき<br>音響波形</div><div id="v67Legend"></div>
+  </div><div id="scaleHeader">
     <div id="motionHeader"><span>0G</span><span id="motionMidLabel">0.1G</span><span id="motionMaxLabel">0.2G</span></div>
     <div id="soundHeader">青：音響波形 ／ 赤：再生区間 ／ 合成倍率 <span id="pcmScaleText">1.00</span>倍</div>
     <div>時計時刻 ↓</div><div id="spo2Header">SpO₂ 90–100%</div><div>心拍 bpm</div><div>睡眠段階</div><div>食いしばり</div>
@@ -175,6 +211,10 @@ main{flex:1;min-height:0;padding:5px}
         <div id="audioStatusText" role="status">待機中</div>
       </div>
     </div>
+  </div><div id="v67Dock" hidden="">
+    <div id="v67Readout"></div>
+    <div id="v67Actions"></div>
+    <div id="v67Status" role="status"></div>
   </div>
   <div id="controls">
     <div class="controlRow">
@@ -310,7 +350,9 @@ main{flex:1;min-height:0;padding:5px}
     refresh();
   }
   function clearAllData(){
-    if(!confirm('現在読み込んでいるデータをすべて消去しますか？'))return;
+    if(trackerLoading||fitbitLoading||bruxismLoading)return;
+    if(!confirm('画面のデータをすべて消去しますか？ 元のファイルは削除されません。'))return;
+    v67Loaded=false;v67Adding=false;v67Mode='combo';$('logTypeSelect').value='tracker';v67Sync();
     stopPlayback();resetRef();
     logs=[];bins=[];clips=[];metadata=[];motionPoints=[];motionPeak=0;
     fitbit=emptyFitbit();bruxism={episodes:[],startClockSec:null,totalSec:0,maxIntegral:800};
@@ -745,6 +787,7 @@ main{flex:1;min-height:0;padding:5px}
     badge.textContent=summary;
     badge.title=summary+detail;
     status.title=summary+detail;
+    v67ReadOK();
   }
   let playMode='normal';
   function windowStart(){return center-span/2}
@@ -817,7 +860,7 @@ main{flex:1;min-height:0;padding:5px}
     }
   }
   function requestDraw(){if(drawFrame||disposed)return;drawFrame=requestAnimationFrame(()=>{drawFrame=0;draw()})}
-  function draw(){if(disposed||$('scopePage').hidden||!canvas.width||!canvas.height)return;ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);const start=windowStart(),end=start+span,c=columns(),max=motionMax();$('motionMidLabel').textContent=motionLabel(max/2);$('motionMaxLabel').textContent=motionLabel(max);if(motionSetting==='auto'){$('motionScaleValue').textContent='自動 '+motionLabel(max);$('motionScaleSlider').value=clamp(max,.01,.30)}for(const v of[max/2,max])line(motionX(v,max,c),0,motionX(v,max,c),canvas.height,'#e2e8f0');for(let i=-5;i<=5;i++){const x=c.sl+c.sw/2+i/5*c.sw/2;line(x,0,x,canvas.height,i===0?'#64748b':'#eef2f7')}ticks(start,end,c);motionGraph(start,end,c,max);if(hasInterval()&&recStop>=start&&recStart<=end){const top=clamp(secToY(recStart),0,canvas.height),bottom=clamp(secToY(recStop),0,canvas.height);ctx.save();ctx.fillStyle='rgba(220,38,38,0.12)';ctx.fillRect(c.sl,top,c.sw,Math.max(2,bottom-top));ctx.fillStyle='#dc2626';ctx.fillRect(c.sl,top,4,Math.max(3,bottom-top));ctx.restore()}soundGraph(start,end,c);if(hasInterval()){const a=Math.max(start,recStart),b=Math.min(end,recStop);if(b>a)soundGraph(a,b,c,'#dc2626')}intervalMark(c);fitbitGraph(start,end,c);bruxismGraph(start,end,c);$('currentCenterTime').textContent=clock(center)}
+  function draw(){if(disposed||$('scopePage').hidden||!canvas.width||!canvas.height)return;if(v67Media.matches){v67Draw();return}ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);const start=windowStart(),end=start+span,c=columns(),max=motionMax();$('motionMidLabel').textContent=motionLabel(max/2);$('motionMaxLabel').textContent=motionLabel(max);if(motionSetting==='auto'){$('motionScaleValue').textContent='自動 '+motionLabel(max);$('motionScaleSlider').value=clamp(max,.01,.30)}for(const v of[max/2,max])line(motionX(v,max,c),0,motionX(v,max,c),canvas.height,'#e2e8f0');for(let i=-5;i<=5;i++){const x=c.sl+c.sw/2+i/5*c.sw/2;line(x,0,x,canvas.height,i===0?'#64748b':'#eef2f7')}ticks(start,end,c);motionGraph(start,end,c,max);if(hasInterval()&&recStop>=start&&recStart<=end){const top=clamp(secToY(recStart),0,canvas.height),bottom=clamp(secToY(recStop),0,canvas.height);ctx.save();ctx.fillStyle='rgba(220,38,38,0.12)';ctx.fillRect(c.sl,top,c.sw,Math.max(2,bottom-top));ctx.fillStyle='#dc2626';ctx.fillRect(c.sl,top,4,Math.max(3,bottom-top));ctx.restore()}soundGraph(start,end,c);if(hasInterval()){const a=Math.max(start,recStart),b=Math.min(end,recStop);if(b>a)soundGraph(a,b,c,'#dc2626')}intervalMark(c);fitbitGraph(start,end,c);bruxismGraph(start,end,c);$('currentCenterTime').textContent=clock(center)}
   function resize(){if(disposed||$('scopePage').hidden)return;const rect=viewport.getBoundingClientRect(),w=Math.max(1,Math.round(rect.width)),h=Math.max(1,Math.round(rect.height));if(initialized&&w===canvas.width&&h===canvas.height)return;canvas.width=w;canvas.height=h;if(!initialized){initialized=true;cursor=center}requestDraw();updateLines()}
   function nearest(s){if(!logs.length)return null;let lo=0,hi=logs.length-1;while(lo<hi){const m=(lo+hi)>>1;if(logs[m].sec<s)lo=m+1;else hi=m}const r=logs[lo],l=lo?logs[lo-1]:null;return l&&Math.abs(l.sec-s)<=Math.abs(r.sec-s)?l:r}
   function nearestVital(arr,atMs,maxDiffMs=120000){
@@ -855,7 +898,7 @@ main{flex:1;min-height:0;padding:5px}
     $('replayBpm').textContent=bpm!==null?Math.round(bpm)+' bpm':'-- bpm';
     $('replayBrux').textContent=ep?`${ep.kind} ${Math.round(ep.integral)}`:'咬筋 --';
   }
-  function showHead(){const head=$('playheadLine');head.style.top=secToY(cursor)+'px';head.setAttribute('aria-valuemin',0);head.setAttribute('aria-valuemax',Math.max(1,duration));head.setAttribute('aria-valuenow',cursor);head.setAttribute('aria-valuetext',clock(cursor));metrics(cursor,'replayTime','replayDb','replayHz')}
+  function showHead(){const head=$('playheadLine');head.style.top=secToY(cursor)+'px';head.setAttribute('aria-valuemin',0);head.setAttribute('aria-valuemax',Math.max(1,duration));head.setAttribute('aria-valuenow',cursor);head.setAttribute('aria-valuetext',clock(cursor));metrics(cursor,'replayTime','replayDb','replayHz');v67UpdateReadout()}
   function updateLines(){
     const active=playing||preparing,busy=!!gesture||trackerLoading||bruxismLoading;
     intervalStart=0;intervalEnd=Math.max(1,duration);cursor=clamp(cursor,0,duration);
@@ -933,7 +976,7 @@ main{flex:1;min-height:0;padding:5px}
   function offset(v){motionOffset=clamp(num(v,0),-3600,3600);$('motionOffsetSlider').value=clamp(motionOffset,-300,300);$('motionOffsetInput').value=motionOffset.toFixed(1);$('motionOffsetDirection').textContent=Math.abs(motionOffset)<.001?'補正なし':`体動を${Math.abs(motionOffset).toFixed(1)}秒${motionOffset>0?'後':'前'}へ`;save('sleepScopeMotionOffsetSec',motionOffset);requestDraw()}
   function scale(v){if(v==='auto'||v===null||v===undefined)motionSetting='auto';else{const n=num(v,null);motionSetting=n===null?'auto':String(clamp(n,.01,.30))}const eff=motionMax();$('motionScaleSlider').value=clamp(eff,.01,.30);$('motionScaleValue').textContent=motionSetting==='auto'?'自動 '+motionLabel(eff):motionLabel(Number(motionSetting));save('sleepScopeMotionScale',motionSetting);requestDraw()}
   function updateGain(){$('waveformGainValue').textContent=waveGain.toFixed(2)+'倍';$('pcmScaleText').textContent=waveGain.toFixed(2);requestDraw()}
-  function page(showReport){$('scopePage').hidden=showReport;$('reportPage').hidden=!showReport;$('scopeTab').setAttribute('aria-selected',String(!showReport));$('reportTab').setAttribute('aria-selected',String(showReport));if(showReport)report();else requestAnimationFrame(()=>{resize();requestDraw();updateLines()})}
+  function page(showReport){$('scopePage').hidden=showReport;$('reportPage').hidden=!showReport;v67Sync();$('scopeTab').setAttribute('aria-selected',String(!showReport));$('reportTab').setAttribute('aria-selected',String(showReport));if(showReport)report();else requestAnimationFrame(()=>{resize();requestDraw();updateLines()})}
   function moveCenter(v){if(playing||preparing||gesture||trackerLoading||$('windowScaleSelect').value==='all')return;const next=clamp(v,0,duration),delta=next-center;center=next;cursor+=delta;$('timeSlider').value=center;requestDraw();updateLines()}
   function endGesture(e,cancelled=false){if(!gesture||e.pointerId!==gesture.id)return;const ended=gesture;gesture=null;try{viewport.releasePointerCapture(e.pointerId)}catch(_){}if(ended.kind==='head'){if(!cancelled&&ended.resume&&cursor<duration-.01){if(inInterval(cursor)&&cursor<recStop-.05)schedule(cursor,recStop,'interval');else schedule(cursor,playEndFor(cursor),'normal')}else{$('audioStatusText').textContent=cancelled?'位置選択を終了':'再生位置を設定';updateLines()}}}
   on($('hudToggleBtn'),'click',()=>{
@@ -945,14 +988,14 @@ main{flex:1;min-height:0;padding:5px}
   on($('logSelectBtn'),'click',()=>{const t=$('logTypeSelect').value;if(t==='fitbit')$('fitbitInput').click();else if(t==='bruxism')$('bruxismInput').click();else $('masterInput').click()});
   on($('masterInput'),'change',async e=>{
     const file=e.target.files?.[0]||null;e.target.value='';if(!file)return;
-    const generation=++trackerGeneration;trackerLoading=true;gesture=null;
-    try{await loadTracker(file,generation)}
+    const generation=++trackerGeneration;trackerLoading=true;gesture=null;v67Sync();
+    try{await loadTracker(file,generation);if(generation===trackerGeneration&&!disposed)v67ReadOK()}
     catch(error){if(generation===trackerGeneration&&!disposed){$('loadStatusBadge').textContent='読込失敗: '+error.message;console.error(error)}}
-    finally{if(generation===trackerGeneration){trackerLoading=false;updateLines()}}
+    finally{if(generation===trackerGeneration){trackerLoading=false;v67Sync();updateLines()}}
   });
   on($('fitbitInput'),'change',async e=>{
     const files=Array.from(e.target.files||[]);e.target.value='';if(!files.length)return;
-    const generation=++fitbitGeneration;fitbitLoading=true;
+    const generation=++fitbitGeneration;fitbitLoading=true;v67Sync();
     $('loadStatusBadge').textContent='バイタル読込中…';
     $('loadStatusBadge').title='';
     try{await loadFitbit(files,generation)}
@@ -965,14 +1008,14 @@ main{flex:1;min-height:0;padding:5px}
         console.error(error);
       }
     }
-    finally{if(generation===fitbitGeneration)fitbitLoading=false}
+    finally{if(generation===fitbitGeneration){fitbitLoading=false;v67Sync()}}
   });
   on($('bruxismInput'),'change',async e=>{
     const file=e.target.files?.[0]||null;e.target.value='';if(!file)return;
-    bruxismLoading=true;
-    try{await loadBruxism(file);$('loadStatusBadge').textContent='食いしばりCSV読込み完了'}
+    bruxismLoading=true;v67Sync();
+    try{await loadBruxism(file);$('loadStatusBadge').textContent='食いしばりCSV読込み完了';v67ReadOK()}
     catch(error){$('loadStatusBadge').textContent='読込失敗: '+error.message;console.error(error)}
-    finally{bruxismLoading=false;updateLines()}
+    finally{bruxismLoading=false;v67Sync();updateLines()}
   });
   on($('exportCaseBtn'),'click',async()=>{
     try{
@@ -1001,6 +1044,133 @@ main{flex:1;min-height:0;padding:5px}
   on($('stopBtn'),'click',()=>{if(playing||preparing)stopPlayback('停止')});
   on($('refPlayBtn'),'click',()=>{playRef()});
   on(window,'resize',()=>{resize();if(!$('reportPage').hidden)stageChart()});if(typeof ResizeObserver==='function'){observer=new ResizeObserver(resize);observer.observe(viewport)}
+
+const v67Media=matchMedia('(max-width:640px)');
+const v67Buttons=['playFromCursorBtn','stopBtn','refPlayBtn','clearDataBtn'].map($);
+const v67Homes=v67Buttons.map(node=>{
+  const mark=document.createComment(node.id);
+  node.before(mark);
+  return mark;
+});
+let v67Mode='combo',v67Loaded=false,v67Adding=false;
+const v67Labels={
+  combo:'SpO₂ (%) ━\n呼吸数（回/分） ┄',
+  heart:'心拍 (bpm)\n40 ─── 120',
+  motion:'スマホ体動 (G) ━\nGarmin体動 (0–7) ┄',
+  brux:'食いしばり\n横幅＝積分値'
+};
+function v67Sync(){
+  const narrow=v67Media.matches,scope=!$('scopePage').hidden;
+  const busy=trackerLoading||fitbitLoading||bruxismLoading;
+  $('v67Modes').hidden=!narrow;
+  $('v67Heading').hidden=!narrow;
+  $('v67Dock').hidden=!narrow||!v67Loaded;
+  $('v67Picker').hidden=narrow&&v67Loaded&&!v67Adding&&!busy;
+  $('v67Add').hidden=!narrow||!v67Loaded;
+  $('v67Add').setAttribute('aria-expanded',String(v67Adding||busy));
+  $('v67Add').textContent=v67Adding?'閉じる':'＋追加';
+  $('logSelectBtn').disabled=busy;
+  $('clearDataBtn').disabled=busy;
+  v67Buttons.forEach((node,i)=>{
+    const dock=narrow&&scope&&v67Loaded;
+    if(dock&&node.parentNode!==$('v67Actions'))$('v67Actions').append(node);
+    else if(!dock&&node.previousSibling!==v67Homes[i])v67Homes[i].after(node);
+  });
+  $('v67Legend').textContent=v67Labels[v67Mode];
+  for(const b of $('v67Modes').querySelectorAll('button')){
+    b.setAttribute('aria-pressed',String(b.dataset.mode===v67Mode));
+  }
+}
+function v67ReadOK(){v67Loaded=true;v67Adding=false;v67Sync()}
+function v67Draw(){
+  const w=canvas.width,h=canvas.height,start=windowStart(),end=start+span;
+  const left=w*.56,right=w,max=motionMax();
+  const c={t:0,sl:w*.20,sw:w*.36,ml:left+4,mw:Math.max(1,right-left-8),
+    brux:left,respiration:right};
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);
+  const step=span<=120?15:span<=600?60:span<=1800?120:span<=3600?300:900;
+  ctx.font='10px monospace';ctx.fillStyle='#475569';
+  let lastY=-100;
+  for(let s=Math.ceil(Math.max(start,0)/step)*step;s<=Math.min(end,duration);s+=step){
+    const y=secToY(s);
+    if(y<10||y-lastY<20)continue;
+    line(0,y,w,y,'#eef2f7');
+    ctx.fillText(clock(s),3,y-2,Math.max(1,c.sl-6));
+    lastY=y;
+  }
+  for(const x of [c.sl,left])line(x,0,x,h);
+  line(c.sl+c.sw/2,0,c.sl+c.sw/2,h,'#cbd5e1');
+  soundGraph(start,end,c);
+  if(hasInterval()){
+    const a=Math.max(start,recStart),b=Math.min(end,recStop);
+    if(b>a){
+      soundGraph(a,b,c,'#dc2626');
+      line(c.sl,secToY(a),c.sl+c.sw,secToY(a),'#dc2626');
+      line(c.sl,secToY(b),c.sl+c.sw,secToY(b),'#dc2626');
+    }
+  }
+  const xAt=f=>left+4+clamp(f,0,1)*Math.max(1,right-left-8);
+  function plot(data,min,hi,color,gap,dash=[]){
+    ctx.setLineDash(dash);
+    let p=null;
+    for(const item of data){
+      const s=(item.at-startMs)/1000,x=xAt((item.value-min)/(hi-min)),y=secToY(s);
+      if(s>=start&&p&&s-p.s<=gap)line(p.x,p.y,x,y,color,1.5);
+      if(s>end)break;
+      if(s>=start){ctx.fillStyle=color;ctx.fillRect(x-1,y-1,3,3)}
+      p={s,x,y};
+    }
+    ctx.setLineDash([]);
+  }
+  ctx.save();ctx.beginPath();ctx.rect(left,0,right-left,h);ctx.clip();
+  if(v67Mode==='combo'){
+    const lo=fitbit.spo2Min??90;
+    ctx.setLineDash([3,3]);
+    for(const [p,color] of [[96,'#2563eb'],[93,'#f97316'],[90,'#dc2626']]){
+      const x=xAt((p-lo)/(100-lo));line(x,0,x,h,color);
+    }
+    ctx.setLineDash([]);
+    plot(fitbit.spo2,lo,100,'#0f766e',600);
+    plot(fitbit.respiration,6,30,'#6d28d9',180,[5,4]);
+    $('v67Legend').textContent='SpO₂ '+lo+'–100% ━\n呼吸数 6–30 回/分 ┄';
+  }else if(v67Mode==='heart'){
+    plot(fitbit.bpm,40,120,'#dc2626',600);
+  }else if(v67Mode==='motion'){
+    motionGraph(start,end,c,max);
+    plot(fitbit.movement,0,7,'#9a3412',180,[4,3]);
+    $('v67Legend').textContent='スマホ体動 0–'+motionLabel(max)+' ━\nGarmin体動 0–7 ┄';
+  }else bruxismGraph(start,end,c);
+  ctx.restore();
+  $('currentCenterTime').textContent=clock(center);
+}
+function v67UpdateReadout(){
+  if(!v67Media.matches)return;
+  const values={
+    combo:'SpO₂ '+$('replaySpo2').textContent+' ／ 呼吸数 '+$('v65-respiration').textContent,
+    heart:'心拍 '+$('replayBpm').textContent,
+    motion:'Garmin体動 '+$('v65-movement').textContent,
+    brux:$('replayBrux').textContent
+  };
+  $('v67Readout').textContent=$('replayTime').textContent+' ｜ '+values[v67Mode];
+}
+on($('v67Add'),'click',()=>{
+  v67Adding=!v67Adding;v67Sync();
+  if(v67Adding)$('logTypeSelect').focus();
+});
+on($('v67Modes'),'click',e=>{
+  const b=e.target.closest('[data-mode]');
+  if(!b)return;
+  v67Mode=b.dataset.mode;v67Sync();requestDraw();v67UpdateReadout();
+});
+on(v67Media,'change',()=>{v67Sync();resize();requestDraw();updateLines()});
+const v67Mirror=new MutationObserver(()=>{
+  const text=$('audioStatusText').textContent;
+  $('v67Status').textContent=text==='待機中'?'':text;
+});
+v67Mirror.observe($('audioStatusText'),{childList:true,subtree:true,characterData:true});
+lifetime.signal.addEventListener('abort',()=>v67Mirror.disconnect(),{once:true});
+v67Sync();
+
   motionMode=['both','bar','line'].includes(stored('sleepScopeMotionMode','both'))?stored('sleepScopeMotionMode','both'):'both';$('motionModeSelect').value=motionMode;scale(stored('sleepScopeMotionScale','auto'));offset(num(stored('sleepScopeMotionOffsetSec','0'),0));updateGain();resize();refresh();requestAnimationFrame(()=>{resize();requestDraw()});
 })();
 </script>
@@ -1032,6 +1202,7 @@ main{flex:1;min-height:0;padding:5px}
   startTimer();checkUpdate();
 })();
 </script>
+
 
 
 </body></html>
