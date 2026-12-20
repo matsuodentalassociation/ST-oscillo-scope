@@ -163,7 +163,7 @@ main{flex:1;min-height:0;padding:5px}
       <button id="applyUpdateBtn" type="button" hidden="">更新</button>
     </div>
     <input id="masterInput" type="file" accept=".json,.zip" hidden="">
-    <input id="fitbitInput" type="file" multiple="" hidden="">
+    <input id="fitbitInput" type="file" multiple="" hidden="" accept=".json,.zip,.fit,application/json,application/zip,application/octet-stream">
     <input id="bruxismInput" type="file" accept=".csv" hidden="">
   </div>
   <div class="subBar">
@@ -1202,6 +1202,7 @@ v67Sync();
   startTimer();checkUpdate();
 })();
 </script>
+
 
 
 
